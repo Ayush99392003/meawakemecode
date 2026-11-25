@@ -10,6 +10,8 @@ import {
   HelpCircle,
   Sparkles,
   ChevronRight,
+  Database,
+  Box,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -20,6 +22,10 @@ interface DayProgressStepperProps {
   systemDesignRead: boolean;
   solvedCount: number;
   totalProblems?: number;
+  sqlSolvedCount?: number;
+  totalSql?: number;
+  oopsSolved?: boolean;
+  isGrandfathered?: boolean;
   mcqAnsweredCount: number;
   totalMcqs?: number;
   onJumpToSection?: (sectionId: string) => void;
@@ -60,7 +66,25 @@ const STEP_COLORS = [
     ring: 'ring-orange-500/30',
     glow: 'shadow-orange-500/20',
     dot: 'bg-orange-400',
-    line: 'from-orange-500/60 to-emerald-500/60',
+    line: 'from-orange-500/60 to-cyan-500/60',
+  },
+  {
+    accent: 'text-cyan-400',
+    bg: 'bg-cyan-500/15',
+    border: 'border-cyan-500/40',
+    ring: 'ring-cyan-500/30',
+    glow: 'shadow-cyan-500/20',
+    dot: 'bg-cyan-400',
+    line: 'from-cyan-500/60 to-violet-500/60',
+  },
+  {
+    accent: 'text-violet-400',
+    bg: 'bg-violet-500/15',
+    border: 'border-violet-500/40',
+    ring: 'ring-violet-500/30',
+    glow: 'shadow-violet-500/20',
+    dot: 'bg-violet-400',
+    line: 'from-violet-500/60 to-emerald-500/60',
   },
   {
     accent: 'text-emerald-400',
@@ -80,11 +104,16 @@ export function DayProgressStepper({
   systemDesignRead,
   solvedCount,
   totalProblems = 5,
+  sqlSolvedCount = 0,
+  totalSql = 2,
+  oopsSolved = false,
+  isGrandfathered = false,
   mcqAnsweredCount,
   totalMcqs = 60,
   onJumpToSection,
 }: DayProgressStepperProps) {
   const problemsComplete = solvedCount >= totalProblems;
+  const sqlComplete = sqlSolvedCount >= totalSql;
   const mcqsComplete = mcqAnsweredCount >= Math.min(15, totalMcqs);
 
   const steps = [
@@ -119,6 +148,26 @@ export function DayProgressStepper({
       icon: Code2,
       completed: problemsComplete,
       detail: `${solvedCount}/${totalProblems} Solved`,
+    },
+    {
+      id: 'sql-section',
+      label: '2 SQL Queries',
+      shortLabel: 'SQL',
+      icon: Database,
+      completed: sqlComplete || isGrandfathered,
+      detail: isGrandfathered
+        ? `${sqlSolvedCount}/${totalSql} (Catch-up)`
+        : `${sqlSolvedCount}/${totalSql} Solved`,
+    },
+    {
+      id: 'oops-section',
+      label: 'OOP Challenge',
+      shortLabel: 'OOP',
+      icon: Box,
+      completed: oopsSolved || isGrandfathered,
+      detail: isGrandfathered
+        ? (oopsSolved ? '1/1 (Done)' : '0/1 (Catch-up)')
+        : (oopsSolved ? '1/1 Solved' : '0/1 Incomplete'),
     },
     {
       id: 'mcq-section',

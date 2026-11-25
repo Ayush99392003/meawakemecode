@@ -11,6 +11,9 @@ export interface FullSyncPayload {
   csTheoryRead: ProgressState["csTheoryRead"];
   systemDesignRead: ProgressState["systemDesignRead"];
   mcqAnswers: ProgressState["mcqAnswers"];
+  sqlSolved?: ProgressState["sqlSolved"];
+  oopsSolved?: ProgressState["oopsSolved"];
+  grandfatheredUpToDay?: number;
   startDate: string | null;
   streakFreezeUsed: ProgressState["streakFreezeUsed"];
 }
@@ -41,6 +44,9 @@ export async function syncProgressToFirestore(
       csTheoryRead: progress.csTheoryRead || {},
       systemDesignRead: progress.systemDesignRead || {},
       mcqAnswers: progress.mcqAnswers || {},
+      sqlSolved: progress.sqlSolved || {},
+      oopsSolved: progress.oopsSolved || {},
+      grandfatheredUpToDay: progress.grandfatheredUpToDay || 0,
       startDate: progress.startDate || null,
       streakFreezeUsed: progress.streakFreezeUsed || {},
     };
@@ -74,6 +80,9 @@ export async function loadProgressFromFirestore(
         csTheoryRead: data.csTheoryRead || {},
         systemDesignRead: data.systemDesignRead || {},
         mcqAnswers: data.mcqAnswers || {},
+        sqlSolved: data.sqlSolved || {},
+        oopsSolved: data.oopsSolved || {},
+        grandfatheredUpToDay: data.grandfatheredUpToDay || 0,
         startDate: data.startDate || null,
         streakFreezeUsed: data.streakFreezeUsed || {},
       };
@@ -129,6 +138,16 @@ export function mergeProgressStates(
     ...local.mcqAnswers,
   };
 
+  const mergedSql = {
+    ...cloud.sqlSolved,
+    ...local.sqlSolved,
+  };
+
+  const mergedOops = {
+    ...cloud.oopsSolved,
+    ...local.oopsSolved,
+  };
+
   // Keep earlier start date
   let mergedStart = local.startDate;
   if (cloud.startDate) {
@@ -145,6 +164,10 @@ export function mergeProgressStates(
     csTheoryRead: mergedCsTheory,
     systemDesignRead: mergedSdTheory,
     mcqAnswers: mergedMcqs,
+    sqlSolved: mergedSql,
+    oopsSolved: mergedOops,
+    grandfatheredUpToDay: local.grandfatheredUpToDay || cloud.grandfatheredUpToDay || 0,
+    curriculumVersion: 2,
     startDate: mergedStart,
   };
 }

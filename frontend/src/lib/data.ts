@@ -6,6 +6,8 @@ import sdDailyData from '@/data/curriculum/system_design_daily.json';
 import dsaMcqsData from '@/data/mcqs/all_30_days_mcqs.json';
 import csMcqsData from '@/data/mcqs/cs_fundamentals_daily_mcqs.json';
 import sdMcqsData from '@/data/mcqs/system_design_daily_mcqs.json';
+import sqlDailyData from '@/data/curriculum/sql_daily.json';
+import oopsDailyData from '@/data/curriculum/oops_daily.json';
 
 // Types matching the data
 export interface DayData {
@@ -83,6 +85,32 @@ export interface McqQuestion {
   orderIndex: number;
 }
 
+export interface SqlDailyQuestion {
+  id: string;
+  dayNumber: number;
+  orderIndex: number;
+  title: string;
+  difficulty: 'Easy' | 'Medium' | 'Hard' | string;
+  topic: string;
+  scenario: string;
+  schema: string;
+  expectedQuery: string;
+  explanation: string;
+}
+
+export interface OopsDailyQuestion {
+  dayNumber: number;
+  id: string;
+  title: string;
+  difficulty: 'Easy' | 'Medium' | 'Hard' | string;
+  pillar: string;
+  pattern: string;
+  scenario: string;
+  requirements: string[];
+  designExplanation: string;
+  codeSnippet: string;
+}
+
 // Typed exports
 export const days: DayData[] = daysData as DayData[];
 export const problems: ProblemData[] = problemsData as ProblemData[];
@@ -92,6 +120,8 @@ export const sdDailyModules: SystemDesignDailyModule[] = sdDailyData as SystemDe
 export const dsaMcqs: McqQuestion[] = dsaMcqsData as McqQuestion[];
 export const csMcqs: McqQuestion[] = csMcqsData as McqQuestion[];
 export const sdMcqs: McqQuestion[] = sdMcqsData as McqQuestion[];
+export const sqlDailyQuestions: SqlDailyQuestion[] = sqlDailyData as SqlDailyQuestion[];
+export const oopsDailyQuestions: OopsDailyQuestion[] = oopsDailyData as OopsDailyQuestion[];
 
 // Lookup helpers
 const problemsMap = new Map<string, ProblemData>();
@@ -105,6 +135,9 @@ csDailyModules.forEach((m) => csDailyMap.set(m.dayNumber, m));
 
 const sdDailyMap = new Map<number, SystemDesignDailyModule>();
 sdDailyModules.forEach((m) => sdDailyMap.set(m.dayNumber, m));
+
+const oopsDailyMap = new Map<number, OopsDailyQuestion>();
+oopsDailyQuestions.forEach((q) => oopsDailyMap.set(q.dayNumber, q));
 
 export function getProblemById(id: string): ProblemData | undefined {
   return problemsMap.get(id);
@@ -128,6 +161,14 @@ export function getCsModuleForDay(dayNumber: number): CsDailyModule | undefined 
 
 export function getSystemDesignModuleForDay(dayNumber: number): SystemDesignDailyModule | undefined {
   return sdDailyMap.get(dayNumber);
+}
+
+export function getSqlQuestionsForDay(dayNumber: number): SqlDailyQuestion[] {
+  return sqlDailyQuestions.filter((q) => q.dayNumber === dayNumber);
+}
+
+export function getOopsQuestionForDay(dayNumber: number): OopsDailyQuestion | undefined {
+  return oopsDailyMap.get(dayNumber);
 }
 
 export function getMcqsForDay(dayNumber: number): {

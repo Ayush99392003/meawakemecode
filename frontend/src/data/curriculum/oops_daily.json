@@ -1,0 +1,482 @@
+[
+  {
+    "dayNumber": 1,
+    "id": "oops_day1",
+    "title": "Encapsulation & Immutability: Value Objects",
+    "difficulty": "Easy",
+    "pillar": "Encapsulation",
+    "pattern": "Value Object Pattern",
+    "scenario": "Design an immutable Money class representing an amount and currency. It must prevent invalid currency operations, handle floating-point rounding pitfalls, and provide safe arithmetic.",
+    "requirements": [
+      "Encapsulate amount in smallest integer currency unit (e.g., cents) or exact BigDecimal/BigInt.",
+      "Enforce currency compatibility check on addition and subtraction.",
+      "Ensure the class is strictly immutable (no mutator setters, final fields)."
+    ],
+    "designExplanation": "Encapsulation ensures internal state can never be placed into an invalid configuration. By preventing floating-point types for monetary values and making state immutable, concurrent operations require zero locks.",
+    "codeSnippet": "class Money {\n  private final long cents;\n  private final Currency currency;\n\n  public Money(long cents, Currency currency) {\n    if (cents < 0) throw new IllegalArgumentException(\"Amount cannot be negative\");\n    this.cents = cents;\n    this.currency = Objects.requireNonNull(currency);\n  }\n  public Money add(Money other) {\n    if (!this.currency.equals(other.currency)) throw new CurrencyMismatchException();\n    return new Money(this.cents + other.cents, this.currency);\n  }\n}"
+  },
+  {
+    "dayNumber": 2,
+    "id": "oops_day2",
+    "title": "Polymorphism & Strategy: Payment Processing Engine",
+    "difficulty": "Medium",
+    "pillar": "Polymorphism",
+    "pattern": "Strategy Pattern",
+    "scenario": "Build a flexible payment processor supporting CreditCard, PayPal, and Crypto without violating Open/Closed Principle when adding ApplePay or UPI.",
+    "requirements": [
+      "Define a common PaymentStrategy interface with pay(amount) contract.",
+      "Implement concrete strategies with provider-specific parameters.",
+      "PaymentProcessor delegates to strategy at runtime without conditional switch statements."
+    ],
+    "designExplanation": "Runtime polymorphism decouples the caller from concrete vendor APIs. New payment rails can be introduced by creating a new class implementing the interface without touching existing tested processor code.",
+    "codeSnippet": "interface PaymentStrategy {\n  PaymentResult process(Money amount);\n}\nclass CreditCardStrategy implements PaymentStrategy { ... }\nclass PayPalStrategy implements PaymentStrategy { ... }\nclass PaymentProcessor {\n  public void executeTransaction(PaymentStrategy strategy, Money amount) {\n    strategy.process(amount);\n  }\n}"
+  },
+  {
+    "dayNumber": 3,
+    "id": "oops_day3",
+    "title": "Single Responsibility Principle (SRP): Notification Dispatcher",
+    "difficulty": "Easy",
+    "pillar": "SOLID Principles (SRP)",
+    "pattern": "Facade / Service Layer",
+    "scenario": "Refactor a monolithic UserService class that creates user records, formats HTML email templates, sends SMTP emails, and writes audit logs.",
+    "requirements": [
+      "Decompose into UserRepository, EmailTemplateRenderer, NotificationSender, and AuditLogger.",
+      "Ensure each class has exactly one reason to change.",
+      "Coordinate components using dependency injection in a high-level registration service."
+    ],
+    "designExplanation": "SRP states that a module should have one, and only one, reason to change. Separating database persistence from template formatting and network I/O ensures changes to email layouts never risk breaking authentication.",
+    "codeSnippet": "class UserRegistrationService {\n  private final UserRepository userRepo;\n  private final NotificationDispatcher notifier;\n  public UserRegistrationService(UserRepository repo, NotificationDispatcher notifier) {\n    this.userRepo = repo; this.notifier = notifier;\n  }\n}"
+  },
+  {
+    "dayNumber": 4,
+    "id": "oops_day4",
+    "title": "Liskov Substitution Principle (LSP): Shapes Hierarchy Dilemma",
+    "difficulty": "Medium",
+    "pillar": "Inheritance & Subtyping",
+    "pattern": "Liskov Substitution Principle (LSP)",
+    "scenario": "Analyze why Rectangle cannot be safely extended by Square when setWidth() and setHeight() mutate both dimensions, breaking client expectations.",
+    "requirements": [
+      "Demonstrate how Square extending Rectangle violates behavioral contracts.",
+      "Refactor hierarchy using a common Shape interface or immutable value objects.",
+      "Ensure subtypes fulfill all invariants expected of the supertype."
+    ],
+    "designExplanation": "If S is a subtype of T, then objects of type T may be replaced with objects of type S without altering program correctness. Since setting width on a Square alters height, it violates the contract of Rectangle.",
+    "codeSnippet": "interface Shape {\n  double area();\n}\nclass Rectangle implements Shape {\n  private final double width, height;\n  public Rectangle(double w, double h) { this.width = w; this.height = h; }\n  public double area() { return width * height; }\n}\nclass Square implements Shape {\n  private final double side;\n  public Square(double s) { this.side = s; }\n  public double area() { return side * side; }\n}"
+  },
+  {
+    "dayNumber": 5,
+    "id": "oops_day5",
+    "title": "Interface Segregation Principle (ISP): Multi-function Printer",
+    "difficulty": "Easy",
+    "pillar": "Interface Segregation (ISP)",
+    "pattern": "Role Interfaces",
+    "scenario": "Prevent simple printer clients from being forced to depend on scan(), fax(), and staple() methods.",
+    "requirements": [
+      "Segregate monolithic Machine interface into Printable, Scannable, and Faxable.",
+      "Allow basic printers to implement only Printable.",
+      "Allow enterprise multi-function devices to implement all three."
+    ],
+    "designExplanation": "Clients should not be forced to depend on interfaces they do not use. Narrow role-based interfaces reduce coupling and prevent dummy implementations throwing UnsupportedOperationException.",
+    "codeSnippet": "interface Printable { void print(Document doc); }\ninterface Scannable { Document scan(); }\ninterface Faxable { void fax(Document doc); }\n\nclass SimpleLaserPrinter implements Printable {\n  public void print(Document doc) { /* ink output */ }\n}"
+  },
+  {
+    "dayNumber": 6,
+    "id": "oops_day6",
+    "title": "Dependency Inversion Principle (DIP): Notification Engine",
+    "difficulty": "Medium",
+    "pillar": "Dependency Inversion (DIP)",
+    "pattern": "Dependency Injection",
+    "scenario": "High-level business order fulfillment logic must not depend directly on concrete TwilioSmsClient or SendGridEmailClient.",
+    "requirements": [
+      "Introduce MessageGateway abstraction.",
+      "Invert dependency so low-level vendors depend on domain abstraction.",
+      "Inject concrete adapter implementations via constructor injection."
+    ],
+    "designExplanation": "High-level modules should not import anything from low-level modules; both should depend on abstractions. This enables seamless mock testing and vendor swapping.",
+    "codeSnippet": "interface MessageGateway {\n  void send(String recipient, String message);\n}\nclass OrderAlertManager {\n  private final MessageGateway gateway;\n  public OrderAlertManager(MessageGateway gateway) { this.gateway = gateway; }\n}"
+  },
+  {
+    "dayNumber": 7,
+    "id": "oops_day7",
+    "title": "Creational Patterns: Thread-Safe Singleton & Double-Checked Locking",
+    "difficulty": "Medium",
+    "pillar": "Object Lifetime",
+    "pattern": "Singleton Pattern",
+    "scenario": "Design a thread-safe Singleton configuration manager with lazy initialization that avoids synchronization overhead after instantiation.",
+    "requirements": [
+      "Private constructor preventing reflection instantiation.",
+      "Volatile instance reference to prevent CPU instruction reordering.",
+      "Double-checked locking mechanism or initialization-on-demand holder idiom."
+    ],
+    "designExplanation": "The volatile keyword prevents the Java memory model from reordering pointer assignment before object fields have finished initializing.",
+    "codeSnippet": "public class DatabaseConnectionPool {\n  private static volatile DatabaseConnectionPool instance;\n  private DatabaseConnectionPool() {}\n  public static DatabaseConnectionPool getInstance() {\n    if (instance == null) {\n      synchronized (DatabaseConnectionPool.class) {\n        if (instance == null) instance = new DatabaseConnectionPool();\n      }\n    }\n    return instance;\n  }\n}"
+  },
+  {
+    "dayNumber": 8,
+    "id": "oops_day8",
+    "title": "Creational Patterns: Builder Pattern for Complex Configurations",
+    "difficulty": "Easy",
+    "pillar": "Abstraction",
+    "pattern": "Builder Pattern",
+    "scenario": "Construct an HttpRequest object with 10 optional headers, timeouts, retry counts, and payload formats without telescoping constructors.",
+    "requirements": [
+      "Private constructor on target class accepting Builder instance.",
+      "Fluent method chaining (withHeader, withTimeout, withBody).",
+      "Validate internal constraints upon calling build()."
+    ],
+    "designExplanation": "Builder pattern isolates the complex construction of an object from its internal representation and ensures objects are never partially constructed.",
+    "codeSnippet": "HttpRequest req = new HttpRequest.Builder(\"https://api.com\")\n  .method(\"POST\")\n  .header(\"Authorization\", \"Bearer token\")\n  .timeout(5000)\n  .build();"
+  },
+  {
+    "dayNumber": 9,
+    "id": "oops_day9",
+    "title": "Creational Patterns: Factory Method vs Abstract Factory",
+    "difficulty": "Medium",
+    "pillar": "Polymorphism",
+    "pattern": "Abstract Factory",
+    "scenario": "Design a cross-platform UI toolkit that instantiates consistent families of controls (Button, Checkbox, TextField) for Windows and macOS.",
+    "requirements": [
+      "GUIFactory declaring creation methods for each UI component.",
+      "WindowsFactory and MacFactory concrete families.",
+      "Client application rendered strictly through abstract component interfaces."
+    ],
+    "designExplanation": "Abstract Factory provides an interface for creating families of related or dependent objects without specifying their concrete classes.",
+    "codeSnippet": "interface GUIFactory {\n  Button createButton();\n  Checkbox createCheckbox();\n}\nclass MacFactory implements GUIFactory { ... }\nclass WinFactory implements GUIFactory { ... }"
+  },
+  {
+    "dayNumber": 10,
+    "id": "oops_day10",
+    "title": "Structural Patterns: Adapter for Legacy Third-Party Integration",
+    "difficulty": "Easy",
+    "pillar": "Structural Composition",
+    "pattern": "Adapter Pattern",
+    "scenario": "Integrate an XML-based legacy analytics vendor into a modern application expecting a JSON/Object-based MetricsTracker interface.",
+    "requirements": [
+      "Target interface expected by current client application.",
+      "Adaptee class holding incompatible legacy third-party interface.",
+      "Adapter class wrapping Adaptee and translating invocation parameters."
+    ],
+    "designExplanation": "Adapter acts as a wrapper between two objects, converting the interface of a class into another interface clients expect.",
+    "codeSnippet": "class LegacyXmlReporterAdapter implements ModernMetricsTracker {\n  private final LegacyXmlVendorService legacyService;\n  public void trackEvent(Event event) {\n    String xml = convertToXml(event);\n    legacyService.sendXmlPayload(xml);\n  }\n}"
+  },
+  {
+    "dayNumber": 11,
+    "id": "oops_day11",
+    "title": "Structural Patterns: Decorator for Logging, Caching & Metrics",
+    "difficulty": "Medium",
+    "pillar": "Composition over Inheritance",
+    "pattern": "Decorator Pattern",
+    "scenario": "Add transparent caching, execution time metrics, and authentication checks to a UserRepository without modifying the database access class.",
+    "requirements": [
+      "Base interface UserRepository shared by concrete component and decorators.",
+      "Abstract UserRepositoryDecorator delegating to wrapped instance.",
+      "Stackable decorators: new MetricsDecorator(new CachingDecorator(new SqlUserRepository()))."
+    ],
+    "designExplanation": "Decorator attaches additional responsibilities to an object dynamically, conforming to Single Responsibility and avoiding class proliferation.",
+    "codeSnippet": "class CachingUserRepository implements UserRepository {\n  private final UserRepository delegate;\n  private final Cache<String, User> cache;\n  public User findById(String id) {\n    return cache.get(id, () -> delegate.findById(id));\n  }\n}"
+  },
+  {
+    "dayNumber": 12,
+    "id": "oops_day12",
+    "title": "Structural Patterns: Composite for Hierarchical File Systems",
+    "difficulty": "Medium",
+    "pillar": "Polymorphism",
+    "pattern": "Composite Pattern",
+    "scenario": "Build a file system representation where Directories can contain both Files and other Directories, supporting uniform size calculation.",
+    "requirements": [
+      "Common FileSystemNode interface with getSize() and printHierarchy() methods.",
+      "Leaf node File returning static file byte size.",
+      "Composite node Directory aggregating child nodes and computing recursive sums."
+    ],
+    "designExplanation": "Composite lets clients treat individual objects and compositions of objects uniformly.",
+    "codeSnippet": "interface FSNode { long getSize(); }\nclass File implements FSNode { private long size; public long getSize() { return size; } }\nclass Directory implements FSNode {\n  private List<FSNode> children = new ArrayList<>();\n  public long getSize() { return children.stream().mapToLong(FSNode::getSize).sum(); }\n}"
+  },
+  {
+    "dayNumber": 13,
+    "id": "oops_day13",
+    "title": "Structural Patterns: Proxy for Lazy Loading & Access Control",
+    "difficulty": "Easy",
+    "pillar": "Encapsulation & Protection",
+    "pattern": "Proxy Pattern",
+    "scenario": "Design a Virtual Proxy for high-resolution image rendering that delays loading multi-megabyte bitmap bytes from disk until render() is called.",
+    "requirements": [
+      "Shared Graphic interface.",
+      "RealImage performing expensive disk I/O on initialization.",
+      "ProxyImage storing only file path and lazily constructing RealImage upon render."
+    ],
+    "designExplanation": "Proxy provides a surrogate or placeholder for another object to control access to it.",
+    "codeSnippet": "class LazyImageProxy implements Graphic {\n  private final String path;\n  private RealImage realImage;\n  public void render() {\n    if (realImage == null) realImage = new RealImage(path);\n    realImage.render();\n  }\n}"
+  },
+  {
+    "dayNumber": 14,
+    "id": "oops_day14",
+    "title": "Behavioral Patterns: Observer Pattern for Event-Driven Systems",
+    "difficulty": "Medium",
+    "pillar": "Decoupling",
+    "pattern": "Observer Pattern",
+    "scenario": "Design an in-process StockTicker where MarketObservers (UI widgets, algorithmic traders, audit logs) register to receive real-time price updates.",
+    "requirements": [
+      "Subject interface with attach(Observer), detach(Observer), and notifyObservers().",
+      "Thread-safe subscriber list handling concurrent registration.",
+      "Observers receive immutable PriceChangedEvent."
+    ],
+    "designExplanation": "Observer defines a one-to-many dependency between objects so that when one object changes state, all its dependents are notified automatically.",
+    "codeSnippet": "interface StockObserver { void onPriceChanged(String symbol, double price); }\nclass StockTicker {\n  private final List<StockObserver> observers = new CopyOnWriteArrayList<>();\n  public void updatePrice(String symbol, double price) {\n    observers.forEach(o -> o.onPriceChanged(symbol, price));\n  }\n}"
+  },
+  {
+    "dayNumber": 15,
+    "id": "oops_day15",
+    "title": "Behavioral Patterns: State Pattern for Order Lifecycle Machine",
+    "difficulty": "Medium",
+    "pillar": "Polymorphism over Conditionals",
+    "pattern": "State Pattern",
+    "scenario": "Model an e-commerce order transition: Created -> Paid -> Shipped -> Delivered / Cancelled without huge switch-case statements.",
+    "requirements": [
+      "OrderState interface defining transition actions: pay(), ship(), cancel().",
+      "Concrete state classes encapsulating valid next state transitions and rejecting invalid ones.",
+      "Order context delegating state transitions to active state."
+    ],
+    "designExplanation": "State pattern allows an object to alter its behavior when its internal state changes. The object will appear to change its class.",
+    "codeSnippet": "interface OrderState {\n  void pay(Order order);\n  void ship(Order order);\n  void cancel(Order order);\n}\nclass PaidState implements OrderState {\n  public void pay(Order o) { throw new IllegalStateException(\"Already paid\"); }\n  public void ship(Order o) { o.setState(new ShippedState()); }\n  public void cancel(Order o) { o.setState(new RefundedState()); }\n}"
+  },
+  {
+    "dayNumber": 16,
+    "id": "oops_day16",
+    "title": "Behavioral Patterns: Command Pattern with Undo/Redo Support",
+    "difficulty": "Hard",
+    "pillar": "Encapsulation of Actions",
+    "pattern": "Command Pattern",
+    "scenario": "Design a collaborative text document editor supporting execution, undo, and redo of formatting operations (InsertText, DeleteText, BoldText).",
+    "requirements": [
+      "Command interface declaring execute() and undo().",
+      "CommandHistory stack managing history for undo operations and redo stack.",
+      "Commands capture necessary delta state to revert precisely."
+    ],
+    "designExplanation": "Command encapsulates a request as an object, thereby letting you parameterize clients with different requests, queue or log requests, and support undoable operations.",
+    "codeSnippet": "interface EditorCommand {\n  void execute();\n  void undo();\n}\nclass InsertTextCommand implements EditorCommand {\n  private final Document doc; private final String text; private final int position;\n  public void execute() { doc.insert(position, text); }\n  public void undo() { doc.delete(position, text.length()); }\n}"
+  },
+  {
+    "dayNumber": 17,
+    "id": "oops_day17",
+    "title": "Behavioral Patterns: Chain of Responsibility for Middleware Filters",
+    "difficulty": "Medium",
+    "pillar": "Loose Coupling",
+    "pattern": "Chain of Responsibility",
+    "scenario": "Build an HTTP request handler pipeline passing incoming requests through AuthenticationFilter -> RateLimitFilter -> ValidationFilter.",
+    "requirements": [
+      "Abstract Handler holding reference to successor in chain.",
+      "Each handler decides whether to process, terminate with error, or forward to successor.",
+      "Pipeline composition configured at application bootstrap."
+    ],
+    "designExplanation": "Avoids coupling the sender of a request to its receiver by giving more than one object a chance to handle the request.",
+    "codeSnippet": "abstract class RequestFilter {\n  private RequestFilter next;\n  public RequestFilter setNext(RequestFilter next) { this.next = next; return next; }\n  public void handle(HttpRequest req) {\n    if (next != null) next.handle(req);\n  }\n}"
+  },
+  {
+    "dayNumber": 18,
+    "id": "oops_day18",
+    "title": "LLD: Design a Thread-Safe In-Memory LRU Cache",
+    "difficulty": "Hard",
+    "pillar": "Object Composition & Concurrency",
+    "pattern": "Doubly Linked List + Hash Map",
+    "scenario": "Implement a high-performance in-memory Least Recently Used (LRU) Cache supporting get(key) and put(key, value) in O(1) time.",
+    "requirements": [
+      "Bounded maximum capacity.",
+      "Node class for Doubly Linked List keeping track of access order.",
+      "ReentrantReadWriteLock or synchronized eviction mechanisms for thread safety."
+    ],
+    "designExplanation": "Hash map gives O(1) key lookups; doubly linked list allows O(1) removals and moves to head upon read/write.",
+    "codeSnippet": "class LruCache<K, V> {\n  private final int capacity;\n  private final Map<K, Node<K, V>> map = new ConcurrentHashMap<>();\n  private final ReentrantLock lock = new ReentrantLock();\n  private final DoublyLinkedList<K, V> list = new DoublyLinkedList<>();\n  public V get(K key) {\n    lock.lock();\n    try {\n      Node<K, V> node = map.get(key);\n      if (node == null) return null;\n      list.moveToHead(node);\n      return node.value;\n    } finally { lock.unlock(); }\n  }\n}"
+  },
+  {
+    "dayNumber": 19,
+    "id": "oops_day19",
+    "title": "LLD: Design a Multi-Level Parking Garage System",
+    "difficulty": "Medium",
+    "pillar": "Class Hierarchy & Domain Modeling",
+    "pattern": "Domain-Driven LLD",
+    "scenario": "Model a parking garage with multiple levels, distinct spot sizes (Motorcycle, Compact, Large), hourly pricing, and entrance ticket issuance.",
+    "requirements": [
+      "Vehicle hierarchy: Motorcycle, Car, Bus.",
+      "ParkingSpot hierarchy enforcing size assignment rules.",
+      "Level class aggregating spots; ParkingGarage orchestrating entry and checkout payment calculation."
+    ],
+    "designExplanation": "Clean object models assign responsibilities to the entities that possess the information: Level tracks available spot counts; Spot checks whether vehicle fits.",
+    "codeSnippet": "enum SpotSize { MOTORCYCLE, COMPACT, LARGE }\nabstract class Vehicle { abstract SpotSize getRequiredSize(); }\nclass ParkingSpot {\n  private final SpotSize size; private Vehicle currentVehicle;\n  public boolean canFit(Vehicle v) { return currentVehicle == null && v.getRequiredSize().ordinal() <= size.ordinal(); }\n}"
+  },
+  {
+    "dayNumber": 20,
+    "id": "oops_day20",
+    "title": "LLD: Design an Elevator Management System",
+    "difficulty": "Hard",
+    "pillar": "State & Scheduling Strategy",
+    "pattern": "State & Strategy Pattern",
+    "scenario": "Design a bank of N elevators servicing M floors handling hall calls (Up/Down) and car calls (Floor selection) with SCAN/LOOK dispatch algorithms.",
+    "requirements": [
+      "ElevatorCar tracking currentFloor, Direction (UP, DOWN, IDLE), and floor requests queue.",
+      "ElevatorController dispatching nearest suitable elevator.",
+      "Prevent starvation by picking optimal directional elevator."
+    ],
+    "designExplanation": "Separates the physical state machine of the car from the elevator dispatch policy (Strategy pattern).",
+    "codeSnippet": "enum Direction { UP, DOWN, IDLE }\nclass ElevatorCar {\n  private int currentFloor;\n  private Direction direction = Direction.IDLE;\n  private final TreeSet<Integer> upStops = new TreeSet<>();\n  private final TreeSet<Integer> downStops = new TreeSet<>(Collections.reverseOrder());\n}"
+  },
+  {
+    "dayNumber": 21,
+    "id": "oops_day21",
+    "title": "LLD: Design a Rate Limiter with Token Bucket Algorithm",
+    "difficulty": "Medium",
+    "pillar": "Concurrency & Abstraction",
+    "pattern": "Token Bucket",
+    "scenario": "Build an object-oriented TokenBucket rate limiter tracking token refills based on elapsed time without requiring background timer threads.",
+    "requirements": [
+      "Parameters: capacity, refillRatePerSecond.",
+      "Atomic / synchronized allowRequest(tokens) calculation.",
+      "Lazy token refill calculation: tokensToAdd = (now - lastRefillTime) * rate."
+    ],
+    "designExplanation": "Instead of running background daemon threads that increment tokens every millisecond, compute tokens lazily on arrival of requests.",
+    "codeSnippet": "class TokenBucket {\n  private final long capacity;\n  private final double refillRatePerNano;\n  private double tokens;\n  private long lastRefillTimestamp;\n  public synchronized boolean allowRequest() {\n    refill();\n    if (tokens >= 1) { tokens -= 1; return true; }\n    return false;\n  }\n}"
+  },
+  {
+    "dayNumber": 22,
+    "id": "oops_day22",
+    "title": "LLD: Design a Pub-Sub Message Broker (Kafka/EventBus in Miniature)",
+    "difficulty": "Hard",
+    "pillar": "Decoupling & Concurrency",
+    "pattern": "Publish-Subscribe Pattern",
+    "scenario": "Design a multi-topic in-memory message broker where publishers produce messages and asynchronous subscribers consume at independent offsets.",
+    "requirements": [
+      "Topic containing an append-only list of messages.",
+      "ConsumerGroup maintaining partition offsets per subscriber.",
+      "Thread-safe message dispatching with non-blocking enqueue."
+    ],
+    "designExplanation": "Decouples producer and consumer lifecycles. Topics buffer immutable messages, and consumer groups manage their own consumption pointers.",
+    "codeSnippet": "class Topic {\n  private final String name;\n  private final List<Message> messages = new CopyOnWriteArrayList<>();\n  public void publish(Message msg) { messages.add(msg); }\n  public Message getAt(int offset) { return messages.get(offset); }\n}"
+  },
+  {
+    "dayNumber": 23,
+    "id": "oops_day23",
+    "title": "LLD: Design a Vending Machine with Coin & Note Slots",
+    "difficulty": "Medium",
+    "pillar": "State Machine & Inventory Management",
+    "pattern": "State Pattern",
+    "scenario": "Model a vending machine with states: Idle -> HasMoney -> Dispensing -> SoldOut, handling change calculation and inventory restocking.",
+    "requirements": [
+      "States: IdleState, AcceptingCoinsState, DispensingProductState.",
+      "Inventory manager with product item slots and stock counts.",
+      "CashRegister validating denominations and returning exact change."
+    ],
+    "designExplanation": "State pattern prevents invalid transitions (e.g. dispensing before inserting sufficient balance) and cleanly isolates money acceptance from product dropping.",
+    "codeSnippet": "interface VendingState {\n  void insertCoin(int cents);\n  void selectItem(String code);\n  void dispense();\n  void cancel();\n}"
+  },
+  {
+    "dayNumber": 24,
+    "id": "oops_day24",
+    "title": "LLD: Design a Splitwise / Group Expense Sharing System",
+    "difficulty": "Hard",
+    "pillar": "Domain Modeling & Strategy",
+    "pattern": "Strategy Pattern for Split Calculation",
+    "scenario": "Build an expense sharing engine where groups add expenses divided EQUAL, EXACT, or PERCENTAGE, computing minimal balance settlements.",
+    "requirements": [
+      "SplitStrategy interface: EqualSplit, ExactSplit, PercentageSplit.",
+      "BalanceSheet tracking net balances between user pairs.",
+      "Debt simplification algorithm using priority queues to minimize cash transfers."
+    ],
+    "designExplanation": "Splitting rules vary dynamically and are encapsulated via Strategy. Balance settlements represent a directed debt graph reduced to minimum transactions.",
+    "codeSnippet": "interface SplitCalculator {\n  List<Split> calculate(double totalAmount, List<User> participants, List<Double> values);\n}\nclass EqualSplitCalculator implements SplitCalculator { ... }"
+  },
+  {
+    "dayNumber": 25,
+    "id": "oops_day25",
+    "title": "LLD: Design an In-Memory Key-Value Store with Transactions",
+    "difficulty": "Hard",
+    "pillar": "Encapsulation & Command/Memento",
+    "pattern": "Memento / Unit of Work",
+    "scenario": "Implement a key-value store supporting SET, GET, DELETE, and transactional boundaries: BEGIN, COMMIT, and ROLLBACK with nested support.",
+    "requirements": [
+      "Global storage map for committed values.",
+      "Stack of transaction frames storing write-ahead changes or undo logs.",
+      "ROLLBACK discards the top transaction frame; COMMIT merges updates downward."
+    ],
+    "designExplanation": "Transaction isolation is modeled with a stack of hash maps. Reads inspect the stack top-down; writes record deltas into the active transaction frame.",
+    "codeSnippet": "class TransactionalKVStore {\n  private final Map<String, String> globalStore = new HashMap<>();\n  private final Deque<Map<String, String>> transactionStack = new ArrayDeque<>();\n  public void begin() { transactionStack.push(new HashMap<>()); }\n  public void rollback() { if (!transactionStack.isEmpty()) transactionStack.pop(); }\n}"
+  },
+  {
+    "dayNumber": 26,
+    "id": "oops_day26",
+    "title": "LLD: Design a Snake and Ladder Board Game",
+    "difficulty": "Medium",
+    "pillar": "Object Modeling & Game Loop",
+    "pattern": "Observer / Game Controller",
+    "scenario": "Build an interactive multi-player Snake and Ladder game with customizable board size, variable dice faces, snakes, and ladders.",
+    "requirements": [
+      "Board entity containing Cell array; Cells can host Jumper (Snake or Ladder).",
+      "Dice entity with roll() returning random values between 1 and K.",
+      "Game orchestrator managing Player turns in queue until a winner hits 100."
+    ],
+    "designExplanation": "Snakes and Ladders are unified under an abstract Jumper class with start and end positions, simplifying movement logic.",
+    "codeSnippet": "class Jumper {\n  private final int start, end;\n  public Jumper(int start, int end) { this.start = start; this.end = end; }\n  public int getEnd() { return end; }\n}\nclass Board {\n  private final Map<Integer, Jumper> jumpers = new HashMap<>();\n}"
+  },
+  {
+    "dayNumber": 27,
+    "id": "oops_day27",
+    "title": "LLD: Design a Pluggable Notification System",
+    "difficulty": "Medium",
+    "pillar": "Abstraction & Template Method",
+    "pattern": "Template Method & Strategy",
+    "scenario": "Build a notification router sending messages across SMS, Email, and Push with rate limiting, retry backoff, and user quiet-hour filtering.",
+    "requirements": [
+      "AbstractNotificationSender defining template method: sendNotification().",
+      "Steps in template: validatePayload() -> checkUserPreferences() -> send() -> recordAnalytics().",
+      "Concrete subclasses implement network transport (SmsSender, PushSender)."
+    ],
+    "designExplanation": "Template Method enforces common invariant steps (validation, audit logging, rate checks) while allowing subclasses to plug in vendor protocols.",
+    "codeSnippet": "abstract class NotificationChannel {\n  public final void dispatch(Notification n) {\n    if (validate(n) && checkQuietHours(n)) {\n      doSend(n);\n      logSuccess(n);\n    }\n  }\n  protected abstract void doSend(Notification n);\n}"
+  },
+  {
+    "dayNumber": 28,
+    "id": "oops_day28",
+    "title": "LLD: Design a Logging Framework (Mini Log4j)",
+    "difficulty": "Medium",
+    "pillar": "Chain of Responsibility & Composite",
+    "pattern": "Chain of Responsibility + Strategy",
+    "scenario": "Design a logging library supporting log levels (DEBUG, INFO, WARN, ERROR) and multiple output appenders (Console, File, Network).",
+    "requirements": [
+      "Logger hierarchy checking configured minimum log level.",
+      "LogAppender interface with write(LogRecord).",
+      "LogFormatter interface translating records to JSON or formatted strings."
+    ],
+    "designExplanation": "Decouples message generation from output routing. A Logger holds multiple Appenders, each formatting and writing to its designated target.",
+    "codeSnippet": "enum LogLevel { DEBUG, INFO, WARN, ERROR }\ninterface LogAppender { void append(LogRecord record); }\nclass Logger {\n  private LogLevel level;\n  private final List<LogAppender> appenders = new ArrayList<>();\n  public void log(LogLevel lvl, String msg) {\n    if (lvl.ordinal() >= level.ordinal()) {\n      LogRecord rec = new LogRecord(lvl, msg, Instant.now());\n      appenders.forEach(a -> a.append(rec));\n    }\n  }\n}"
+  },
+  {
+    "dayNumber": 29,
+    "id": "oops_day29",
+    "title": "LLD: Design a Ride-Sharing Matching Engine (Uber/Lyft Core)",
+    "difficulty": "Hard",
+    "pillar": "Domain Modeling & Strategy",
+    "pattern": "Strategy Pattern for Matching & Pricing",
+    "scenario": "Model rider trip booking: matching riders with nearest available driver within radius R and dynamic surge pricing calculation.",
+    "requirements": [
+      "Rider and Driver entities with GeoCoordinates.",
+      "PricingStrategy: StandardPricing vs SurgePricing based on demand-to-supply ratio.",
+      "DriverMatchingService finding closest driver via spatial indexing or sorting."
+    ],
+    "designExplanation": "Strategy pattern isolates pricing algorithms and dispatch policies so geographic matching can be swapped or tested in isolation.",
+    "codeSnippet": "interface PricingStrategy {\n  Money calculateFare(TripMetadata trip);\n}\nclass SurgePricingStrategy implements PricingStrategy {\n  private final double multiplier;\n  public Money calculateFare(TripMetadata trip) { return trip.getBaseFare().multiply(multiplier); }\n}"
+  },
+  {
+    "dayNumber": 30,
+    "id": "oops_day30",
+    "title": "LLD: Capstone Design of a Distributed Task Scheduler",
+    "difficulty": "Hard",
+    "pillar": "Complete Object-Oriented Architecture",
+    "pattern": "Worker Pool & Priority Queue",
+    "scenario": "Design a local task scheduling engine supporting one-off and recurring cron tasks with thread pool workers and priority queues.",
+    "requirements": [
+      "ScheduledTask wrapper encapsulating execution time, frequency, Priority, and Runnable.",
+      "DelayQueue / PriorityBlockingQueue for upcoming task wakeups.",
+      "WorkerThreadPool executing tasks without blocking scheduler leader thread."
+    ],
+    "designExplanation": "Scheduler thread monitors the queue head using timed waits; upon task maturity, task is dispatched to an executor pool, separating scheduling from execution.",
+    "codeSnippet": "class TaskScheduler {\n  private final PriorityBlockingQueue<ScheduledTask> queue = new PriorityBlockingQueue<>();\n  private final ExecutorService workerPool = Executors.newFixedThreadPool(8);\n  public void schedule(Runnable job, long delayMs) {\n    queue.offer(new ScheduledTask(job, System.currentTimeMillis() + delayMs));\n  }\n}"
+  }
+]

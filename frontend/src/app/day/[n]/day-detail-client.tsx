@@ -18,6 +18,8 @@ import {
   getCsModuleForDay,
   getSystemDesignModuleForDay,
   getMcqsForDay,
+  getSqlQuestionsForDay,
+  getOopsQuestionForDay,
   TOTAL_DAYS,
 } from '@/lib/data';
 import { useProgressStore } from '@/lib/stores/progress-store';
@@ -27,6 +29,8 @@ import { ProblemRow } from '@/components/day/problem-row';
 import { TheoryBlock } from '@/components/day/theory-block';
 import { CsFundamentalsBlock } from '@/components/day/cs-fundamentals-block';
 import { SystemDesignBlock } from '@/components/day/system-design-block';
+import { SqlChallengesBlock } from '@/components/day/sql-challenges-block';
+import { OopsChallengeBlock } from '@/components/day/oops-challenge-block';
 import { DayMcqGauntlet } from '@/components/day/day-mcq-gauntlet';
 import { DayProgressStepper } from '@/components/day/day-progress-stepper';
 import { NotesBox } from '@/components/day/notes-box';
@@ -60,6 +64,9 @@ export function DayDetailClient({ dayNumber }: { dayNumber: number }) {
     csTheoryRead,
     systemDesignRead,
     mcqAnswers,
+    sqlSolved,
+    oopsSolved,
+    grandfatheredUpToDay,
     startDate,
     completeDay,
     setNote,
@@ -68,7 +75,7 @@ export function DayDetailClient({ dayNumber }: { dayNumber: number }) {
   const { strictMode, focusMode, setFocusMode } = useSettingsStore();
 
   const [activeTab, setActiveTab] = React.useState<
-    'all' | 'dsa' | 'cs' | 'system_design' | 'problems' | 'mcq' | 'notes'
+    'all' | 'dsa' | 'cs' | 'system_design' | 'problems' | 'sql' | 'oops' | 'mcq' | 'notes'
   >('all');
   const [showCelebration, setShowCelebration] = React.useState(false);
   const [showTrashModal, setShowTrashModal] = React.useState(false);
@@ -121,6 +128,18 @@ export function DayDetailClient({ dayNumber }: { dayNumber: number }) {
   ).length;
   const allSolved = solvedCount === 5;
 
+  const sqlQuestions = getSqlQuestionsForDay(dayNumber);
+  const oopsQuestion = getOopsQuestionForDay(dayNumber);
+  const sqlSolvedCount = sqlQuestions.filter((q) => sqlSolved[q.id]).length;
+  const allSqlSolved = sqlQuestions.length > 0 && sqlSolvedCount === sqlQuestions.length;
+  const isOopsDone = oopsQuestion ? !!oopsSolved[oopsQuestion.id] : true;
+
+  // Grandfathering: if user was already at or beyond this day when v2 rolled out,
+  // newly added SQL and OOP challenges are optional catch-up!
+  const isGrandfathered = grandfatheredUpToDay > 0 && dayNumber <= grandfatheredUpToDay;
+  const isSqlSatisfied = allSqlSolved || isGrandfathered;
+  const isOopsSatisfied = isOopsDone || isGrandfathered;
+
   const csModule = getCsModuleForDay(dayNumber);
   const sdModule = getSystemDesignModuleForDay(dayNumber);
   const mcqSet = getMcqsForDay(dayNumber);
@@ -142,7 +161,7 @@ export function DayDetailClient({ dayNumber }: { dayNumber: number }) {
   const isMcqSatisfied = answeredMcqsCount >= Math.min(15, mcqSet.total);
 
   const canMarkComplete =
-    allSolved && isDsaRead && isCsRead && isSdRead && isMcqSatisfied;
+    allSolved && isDsaRead && isCsRead && isSdRead && isMcqSatisfied && isSqlSatisfied && isOopsSatisfied;
 
   if (!day) {
     return (
@@ -323,6 +342,28 @@ export function DayDetailClient({ dayNumber }: { dayNumber: number }) {
               Problems ({solvedCount}/5)
             </button>
             <button
+              onClick={() => setActiveTab('sql')}
+              className={cn(
+                'px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                activeTab === 'sql'
+                  ? 'bg-cyan-500 text-white shadow-sm'
+                  : 'text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text-primary))]'
+              )}
+            >
+              SQL ({sqlSolvedCount}/{sqlQuestions.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('oops')}
+              className={cn(
+                'px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                activeTab === 'oops'
+                  ? 'bg-violet-500 text-white shadow-sm'
+                  : 'text-[rgb(var(--text-muted))] hover:text-[rgb(var(--text-primary))]'
+              )}
+            >
+              OOP ({isOopsDone ? 1 : 0}/1)
+            </button>
+            <button
               onClick={() => setActiveTab('mcq')}
               className={cn(
                 'px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer',
@@ -358,6 +399,10 @@ export function DayDetailClient({ dayNumber }: { dayNumber: number }) {
             systemDesignRead={isSdRead}
             solvedCount={solvedCount}
             totalProblems={dayProblems.length}
+            sqlSolvedCount={sqlSolvedCount}
+            totalSql={sqlQuestions.length}
+            oopsSolved={isOopsDone}
+            isGrandfathered={isGrandfathered}
             mcqAnsweredCount={answeredMcqsCount}
             totalMcqs={mcqSet.total}
             onJumpToSection={handleJumpToSection}
@@ -419,6 +464,28 @@ export function DayDetailClient({ dayNumber }: { dayNumber: number }) {
               )}
             >
               Problems ({solvedCount}/5)
+            </button>
+            <button
+              onClick={() => handleSetActiveTab('sql')}
+              className={cn(
+                'px-2.5 py-1 text-xs font-semibold rounded-[var(--radius-sm)] whitespace-nowrap transition-colors',
+                activeTab === 'sql'
+                  ? 'bg-[rgb(var(--surface))] text-cyan-400 shadow-sm'
+                  : 'text-[rgb(var(--text-muted))]'
+              )}
+            >
+              SQL ({sqlSolvedCount}/{sqlQuestions.length})
+            </button>
+            <button
+              onClick={() => handleSetActiveTab('oops')}
+              className={cn(
+                'px-2.5 py-1 text-xs font-semibold rounded-[var(--radius-sm)] whitespace-nowrap transition-colors',
+                activeTab === 'oops'
+                  ? 'bg-[rgb(var(--surface))] text-violet-400 shadow-sm'
+                  : 'text-[rgb(var(--text-muted))]'
+              )}
+            >
+              OOP ({isOopsDone ? 1 : 0}/1)
             </button>
             <button
               onClick={() => handleSetActiveTab('mcq')}
@@ -498,6 +565,48 @@ export function DayDetailClient({ dayNumber }: { dayNumber: number }) {
             <div className="flex items-center justify-between pt-4 border-t border-[rgb(var(--border))]">
               <Button size="sm" variant="secondary" onClick={() => setActiveTab('dsa')}>
                 ← Back to Theory
+              </Button>
+              <Button size="sm" variant="primary" onClick={() => setActiveTab('sql')}>
+                Continue to SQL →
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* ── FOCUS MODE: SQL Challenges ── */}
+        {focusMode && activeTab === 'sql' && (
+          <div className="space-y-4 animate-fadeIn">
+            <SqlChallengesBlock
+              questions={sqlQuestions}
+              dayNumber={dayNumber}
+              isGrandfathered={isGrandfathered}
+            />
+            <div className="flex items-center justify-between pt-4 border-t border-[rgb(var(--border))]">
+              <Button size="sm" variant="secondary" onClick={() => setActiveTab('problems')}>
+                ← Back to Problems
+              </Button>
+              <Button size="sm" variant="primary" onClick={() => setActiveTab('oops')}>
+                Continue to OOP →
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* ── FOCUS MODE: OOP Challenge ── */}
+        {focusMode && activeTab === 'oops' && (
+          <div className="space-y-4 animate-fadeIn">
+            {oopsQuestion ? (
+              <OopsChallengeBlock
+                question={oopsQuestion}
+                dayNumber={dayNumber}
+                isGrandfathered={isGrandfathered}
+              />
+            ) : (
+              <p className="text-xs text-[rgb(var(--text-muted))]">No OOP challenge for today.</p>
+            )}
+            <div className="flex items-center justify-between pt-4 border-t border-[rgb(var(--border))]">
+              <Button size="sm" variant="secondary" onClick={() => setActiveTab('sql')}>
+                ← Back to SQL
               </Button>
               <Button size="sm" variant="primary" onClick={() => setActiveTab('mcq')}>
                 Continue to MCQs →
@@ -634,12 +743,62 @@ export function DayDetailClient({ dayNumber }: { dayNumber: number }) {
         </RevealOnScroll>
 
         <SectionConnector
-          label="05 · Daily MCQ Gauntlet"
-          fromColor="text-emerald-400"
+          label="05 · SQL Challenges"
+          fromColor="text-cyan-400"
           completed={allSolved}
         />
 
-        {/* Step 5: Daily 60-Question MCQ Gauntlet */}
+        {/* Step 5: Daily SQL Challenges (2 queries) */}
+        {sqlQuestions.length > 0 && (
+          <RevealOnScroll delay={80}>
+            <div
+              id="sql-section"
+              className={cn(
+                'scroll-mt-24',
+                activeTab !== 'all' && activeTab !== 'sql' && 'hidden sm:block'
+              )}
+            >
+              <SqlChallengesBlock
+                questions={sqlQuestions}
+                dayNumber={dayNumber}
+                isGrandfathered={isGrandfathered}
+              />
+            </div>
+          </RevealOnScroll>
+        )}
+
+        <SectionConnector
+          label="06 · OOP Challenge"
+          fromColor="text-violet-400"
+          completed={isSqlSatisfied}
+        />
+
+        {/* Step 6: Daily OOP & LLD Challenge (1 challenge) */}
+        {oopsQuestion && (
+          <RevealOnScroll delay={80}>
+            <div
+              id="oops-section"
+              className={cn(
+                'scroll-mt-24',
+                activeTab !== 'all' && activeTab !== 'oops' && 'hidden sm:block'
+              )}
+            >
+              <OopsChallengeBlock
+                question={oopsQuestion}
+                dayNumber={dayNumber}
+                isGrandfathered={isGrandfathered}
+              />
+            </div>
+          </RevealOnScroll>
+        )}
+
+        <SectionConnector
+          label="07 · Daily MCQ Gauntlet"
+          fromColor="text-emerald-400"
+          completed={isOopsSatisfied}
+        />
+
+        {/* Step 7: Daily 60-Question MCQ Gauntlet */}
         <RevealOnScroll delay={80}>
           <div
             id="mcq-section"
@@ -704,6 +863,16 @@ export function DayDetailClient({ dayNumber }: { dayNumber: number }) {
               { label: 'CS', done: isCsRead, color: 'bg-blue-400' },
               { label: 'SD', done: isSdRead, color: 'bg-purple-400' },
               { label: `${solvedCount}/5`, done: allSolved, color: 'bg-orange-400' },
+              {
+                label: isGrandfathered && !allSqlSolved ? `${sqlSolvedCount}/2 SQL (Opt)` : `${sqlSolvedCount}/2 SQL`,
+                done: isSqlSatisfied,
+                color: 'bg-cyan-400',
+              },
+              {
+                label: isGrandfathered && !isOopsDone ? 'OOP (Opt)' : 'OOP',
+                done: isOopsSatisfied,
+                color: 'bg-violet-400',
+              },
               { label: `${answeredMcqsCount}/15 MCQ`, done: isMcqSatisfied, color: 'bg-emerald-400' },
             ].map((m) => (
               <span

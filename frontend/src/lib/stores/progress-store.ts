@@ -26,6 +26,10 @@ export interface ProgressState {
   csTheoryRead: Record<number, boolean>;
   systemDesignRead: Record<number, boolean>;
   mcqAnswers: Record<string, string>;
+  sqlSolved: Record<string, boolean>;
+  oopsSolved: Record<string, boolean>;
+  grandfatheredUpToDay: number;
+  curriculumVersion: number;
   startDate: string | null;
   streakFreezeUsed?: Record<number, boolean>;
   
@@ -40,6 +44,11 @@ export interface ProgressState {
   markCsTheoryRead: (dayNumber: number) => void;
   markSystemDesignRead: (dayNumber: number) => void;
   saveMcqAnswer: (questionId: string, answer: string) => void;
+  solveSql: (questionId: string) => void;
+  unsolveSql: (questionId: string) => void;
+  solveOops: (questionId: string) => void;
+  unsolveOops: (questionId: string) => void;
+  setGrandfatheredUpToDay: (day: number) => void;
   setStartDate: (date: string) => void;
   mergeState: (cloudState: Partial<ProgressState>) => void;
   getSolvedCountForDay: (problemIds: string[]) => number;
@@ -58,6 +67,10 @@ export const useProgressStore = create<ProgressState>()(
       csTheoryRead: {},
       systemDesignRead: {},
       mcqAnswers: {},
+      sqlSolved: {},
+      oopsSolved: {},
+      grandfatheredUpToDay: 0,
+      curriculumVersion: 2,
       startDate: null,
 
       startProblem: (problemId) => {
@@ -186,6 +199,38 @@ export const useProgressStore = create<ProgressState>()(
         }));
       },
 
+      solveSql: (questionId) => {
+        set((state) => ({
+          sqlSolved: { ...state.sqlSolved, [questionId]: true },
+        }));
+      },
+
+      unsolveSql: (questionId) => {
+        set((state) => {
+          const next = { ...state.sqlSolved };
+          delete next[questionId];
+          return { sqlSolved: next };
+        });
+      },
+
+      solveOops: (questionId) => {
+        set((state) => ({
+          oopsSolved: { ...state.oopsSolved, [questionId]: true },
+        }));
+      },
+
+      unsolveOops: (questionId) => {
+        set((state) => {
+          const next = { ...state.oopsSolved };
+          delete next[questionId];
+          return { oopsSolved: next };
+        });
+      },
+
+      setGrandfatheredUpToDay: (day) => {
+        set({ grandfatheredUpToDay: day });
+      },
+
       setStartDate: (date) => set({ startDate: date }),
 
       mergeState: (cloudState) => {
@@ -206,6 +251,10 @@ export const useProgressStore = create<ProgressState>()(
             csTheoryRead: { ...cloudState.csTheoryRead, ...current.csTheoryRead },
             systemDesignRead: { ...cloudState.systemDesignRead, ...current.systemDesignRead },
             mcqAnswers: { ...cloudState.mcqAnswers, ...current.mcqAnswers },
+            sqlSolved: { ...cloudState.sqlSolved, ...current.sqlSolved },
+            oopsSolved: { ...cloudState.oopsSolved, ...current.oopsSolved },
+            grandfatheredUpToDay: current.grandfatheredUpToDay || cloudState.grandfatheredUpToDay || 0,
+            curriculumVersion: 2,
             startDate: current.startDate || cloudState.startDate || null,
           };
         });
@@ -226,13 +275,39 @@ export const useProgressStore = create<ProgressState>()(
           csTheoryRead: {},
           systemDesignRead: {},
           mcqAnswers: {},
+          sqlSolved: {},
+          oopsSolved: {},
+          grandfatheredUpToDay: 0,
+          curriculumVersion: 2,
           startDate: null,
         }),
     }),
     {
       name: STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      version: 1,
+      version: 2,
+      migrate: (persistedState: any, version: number) => {
+        if (version < 2) {
+          let grandfatheredDay = 0;
+          if (persistedState?.startDate) {
+            grandfatheredDay = getCurrentDayNumber(persistedState.startDate);
+          } else if (persistedState?.dayCompletions && Object.keys(persistedState.dayCompletions).length > 0) {
+            const maxCompleted = Math.max(...Object.keys(persistedState.dayCompletions).map(Number));
+            grandfatheredDay = Math.max(1, maxCompleted);
+          } else if (persistedState?.problems && Object.keys(persistedState.problems).length > 0) {
+            grandfatheredDay = 1;
+          }
+
+          return {
+            ...persistedState,
+            sqlSolved: persistedState?.sqlSolved || {},
+            oopsSolved: persistedState?.oopsSolved || {},
+            grandfatheredUpToDay: grandfatheredDay,
+            curriculumVersion: 2,
+          };
+        }
+        return persistedState;
+      },
     }
   )
 );
