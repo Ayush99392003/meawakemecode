@@ -51,7 +51,15 @@ export default function LoginPage() {
         mergeState(cloudData);
       }
 
-      // 2. Sync updated local state back to Firestore
+      // 2. Ensure startDate is initialized so daily accountability & trash badges activate
+      const currentProgress = useProgressStore.getState();
+      if (!currentProgress.startDate) {
+        const now = new Date();
+        const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        currentProgress.setStartDate(todayLocal);
+      }
+
+      // 3. Sync updated local state back to Firestore
       const latestProgress = useProgressStore.getState();
       await syncProgressToFirestore(cleanEmail, latestProgress);
 

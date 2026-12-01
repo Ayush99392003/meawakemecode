@@ -33,7 +33,7 @@ export function SqlChallengesBlock({
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const solvedCount = questions.filter((q) => sqlSolved[q.id]).length;
+  const solvedCount = questions.filter((q) => sqlSolved?.[q.id]).length;
   const allSolved = questions.length > 0 && solvedCount === questions.length;
 
   return (
@@ -89,7 +89,7 @@ export function SqlChallengesBlock({
       {/* Question Cards */}
       <div className="space-y-3">
         {questions.map((q, idx) => {
-          const isDone = !!sqlSolved[q.id];
+          const isDone = !!sqlSolved?.[q.id];
           const isExpanded = !!expandedSolutions[q.id];
           const isCopied = copiedId === q.id;
 

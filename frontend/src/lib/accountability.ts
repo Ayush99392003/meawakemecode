@@ -1,4 +1,5 @@
 import { type DayCompletion } from './stores/progress-store';
+import { getCurrentDayNumber } from './dates';
 
 export type TrashTier = 'none' | 'bronze' | 'silver' | 'gold' | 'dumpster';
 
@@ -83,15 +84,12 @@ export function calculateTrashBadge(
     };
   }
 
-  const start = new Date(startDate);
-  const now = new Date();
-  const dayDiff = Math.floor((now.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
-  const expectedDayNumber = Math.min(Math.max(dayDiff + 1, 1), 30);
+  const expectedDayNumber = getCurrentDayNumber(startDate);
 
   // Find all previous days (1 to expectedDayNumber - 1) that were NOT completed
   const missedDays: number[] = [];
   for (let d = 1; d < expectedDayNumber; d++) {
-    if (!dayCompletions[d]) {
+    if (!dayCompletions[d] && !(dayCompletions as Record<string, unknown>)[String(d)]) {
       missedDays.push(d);
     }
   }

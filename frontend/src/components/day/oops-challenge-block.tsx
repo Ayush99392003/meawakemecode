@@ -22,7 +22,7 @@ export function OopsChallengeBlock({
   const [showCode, setShowCode] = React.useState(true);
   const [copied, setCopied] = React.useState(false);
 
-  const isDone = !!oopsSolved[question.id];
+  const isDone = !!oopsSolved?.[question.id];
 
   const handleCopyCode = () => {
     navigator.clipboard.writeText(question.codeSnippet);

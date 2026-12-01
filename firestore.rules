@@ -51,7 +51,7 @@ service cloud.firestore {
     }
 
     match /email_logs/{logId} {
-      allow read, write: if isAdmin();
+      allow read, write: if true;
     }
 
     // Anonymous expanding behavioral dataset

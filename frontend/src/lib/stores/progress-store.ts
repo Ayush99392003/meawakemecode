@@ -1,5 +1,14 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { getCurrentDayNumber } from '../dates';
+
+function getTodayLocalDateStr(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export type ProblemStatus = 'not_started' | 'started' | 'solved' | 'revisit';
 
@@ -76,6 +85,7 @@ export const useProgressStore = create<ProgressState>()(
       startProblem: (problemId) => {
         const now = new Date().toISOString();
         set((state) => ({
+          startDate: state.startDate || getTodayLocalDateStr(),
           problems: {
             ...state.problems,
             [problemId]: {
@@ -95,10 +105,12 @@ export const useProgressStore = create<ProgressState>()(
       solveProblem: (problemId, dayNumber) => {
         const now = new Date().toISOString();
         const state = get();
-        const currentDay = state.startDate ? getCurrentDayNumber(state.startDate) : 1;
+        const effectiveStartDate = state.startDate || getTodayLocalDateStr();
+        const currentDay = getCurrentDayNumber(effectiveStartDate);
         const isLate = dayNumber < currentDay;
         
         set((s) => ({
+          startDate: s.startDate || effectiveStartDate,
           problems: {
             ...s.problems,
             [problemId]: {
@@ -168,6 +180,7 @@ export const useProgressStore = create<ProgressState>()(
       completeDay: (dayNumber, isLate = false) => {
         const now = new Date().toISOString();
         set((state) => ({
+          startDate: state.startDate || getTodayLocalDateStr(),
           dayCompletions: {
             ...state.dayCompletions,
             [dayNumber]: { dayNumber, completedAt: now, isLate },
@@ -177,30 +190,35 @@ export const useProgressStore = create<ProgressState>()(
 
       markTheoryRead: (dayNumber) => {
         set((state) => ({
+          startDate: state.startDate || getTodayLocalDateStr(),
           theoryRead: { ...state.theoryRead, [dayNumber]: true },
         }));
       },
 
       markCsTheoryRead: (dayNumber) => {
         set((state) => ({
+          startDate: state.startDate || getTodayLocalDateStr(),
           csTheoryRead: { ...state.csTheoryRead, [dayNumber]: true },
         }));
       },
 
       markSystemDesignRead: (dayNumber) => {
         set((state) => ({
+          startDate: state.startDate || getTodayLocalDateStr(),
           systemDesignRead: { ...state.systemDesignRead, [dayNumber]: true },
         }));
       },
 
       saveMcqAnswer: (questionId, answer) => {
         set((state) => ({
+          startDate: state.startDate || getTodayLocalDateStr(),
           mcqAnswers: { ...state.mcqAnswers, [questionId]: answer },
         }));
       },
 
       solveSql: (questionId) => {
         set((state) => ({
+          startDate: state.startDate || getTodayLocalDateStr(),
           sqlSolved: { ...state.sqlSolved, [questionId]: true },
         }));
       },
@@ -215,6 +233,7 @@ export const useProgressStore = create<ProgressState>()(
 
       solveOops: (questionId) => {
         set((state) => ({
+          startDate: state.startDate || getTodayLocalDateStr(),
           oopsSolved: { ...state.oopsSolved, [questionId]: true },
         }));
       },
@@ -311,11 +330,3 @@ export const useProgressStore = create<ProgressState>()(
     }
   )
 );
-
-function getCurrentDayNumber(startDate: string): number {
-  const start = new Date(startDate);
-  const now = new Date();
-  const diffMs = now.getTime() - start.getTime();
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-  return Math.min(Math.max(diffDays + 1, 1), 30);
-}

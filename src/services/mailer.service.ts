@@ -48,23 +48,30 @@ export function createSmtpSender() {
   // Helper function to dispatch via Google Apps Script HTTPS Gateway
   async function sendViaGoogleAppsScript(payload: EmailDispatchPayload) {
     console.log(`[Mailer] 🌐 Dispatching via Google Apps Script HTTPS Gateway (${payload.to})...`);
-    const res = await fetch(gmailWebAppUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      redirect: "follow",
-      body: JSON.stringify({
-        to: payload.to,
-        subject: payload.subject,
-        text: payload.text || payload.body,
-        html: payload.html,
-      }),
-    });
-    const data = await res.json().catch(() => ({ success: res.ok }));
-    if (data.success || res.ok) {
-      console.log(`[Mailer] ✅ Sent via Google Apps Script Gateway to ${payload.to}!`);
-      return { success: true, messageId: data.messageId || `gas-${Date.now()}` };
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch(gmailWebAppUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        redirect: "follow",
+        signal: controller.signal,
+        body: JSON.stringify({
+          to: payload.to,
+          subject: payload.subject,
+          text: payload.text || payload.body,
+          html: payload.html,
+        }),
+      });
+      const data = await res.json().catch(() => ({ success: res.ok }));
+      if (data.success || res.ok) {
+        console.log(`[Mailer] ✅ Sent via Google Apps Script Gateway to ${payload.to}!`);
+        return { success: true, messageId: data.messageId || `gas-${Date.now()}` };
+      }
+      throw new Error(data.error || `HTTP ${res.status} ${res.statusText}`);
+    } finally {
+      clearTimeout(timeoutId);
     }
-    throw new Error(data.error || `HTTP ${res.status} ${res.statusText}`);
   }
 
   return async (payload: EmailDispatchPayload) => {

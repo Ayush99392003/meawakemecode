@@ -171,6 +171,38 @@ function calculateStreak(dayCompletions = {}) {
   return streak;
 }
 
+function getExpectedDayFromStartDate(startDate, localDateStr) {
+  if (!startDate) return null;
+  try {
+    const [sy, sm, sd] = String(startDate).split("T")[0].split("-").map(Number);
+    const [ny, nm, nd] = String(localDateStr).split("-").map(Number);
+    if (!sy || !sm || !sd || !ny || !nm || !nd) return null;
+    const startUtc = Date.UTC(sy, sm - 1, sd);
+    const nowUtc = Date.UTC(ny, nm - 1, nd);
+    const diffDays = Math.floor((nowUtc - startUtc) / (1000 * 60 * 60 * 24));
+    return Math.min(Math.max(diffDays + 1, 1), 30);
+  } catch {
+    return null;
+  }
+}
+
+function getMissedDays(dayCompletions = {}, expectedDayNumber) {
+  const missed = [];
+  for (let d = 1; d < expectedDayNumber; d++) {
+    if (!dayCompletions[d] && !dayCompletions[String(d)]) {
+      missed.push(d);
+    }
+  }
+  return missed;
+}
+
+const ACCOUNTABILITY_ROASTS = [
+  "You talked a big game about clearing interviews, but couldn't sit down for 45 minutes. Your Trash Badge is active.",
+  "You had hours to doomscroll and make excuses, but zero minutes to write code. Open Day 1 and burn this badge.",
+  "Every skipped day is how failed goals start. Stop lying to yourself that you'll double up tomorrow.",
+  "Nobody is coming to save your career. Backsolve your skipped days right now to incinerate this Trash Badge.",
+];
+
 // -------------------------------------------------------------
 // 4. Automated Hourly Clock-Ticked Scheduler
 // -------------------------------------------------------------
@@ -189,114 +221,185 @@ async function runHourlyScheduledSweep(options = {}) {
     usersEvaluated = usersSnapshot.size;
 
     for (const userDoc of usersSnapshot.docs) {
-      const uData = userDoc.data();
-      const email = (uData.email || "").trim().toLowerCase();
-      if (!email || !email.includes("@")) continue;
+      try {
+        const uData = userDoc.data();
+        const email = (uData.email || "").trim().toLowerCase();
+        if (!email || !email.includes("@")) continue;
 
-      if (targetEmail && email !== targetEmail.trim().toLowerCase()) {
-        continue;
-      }
+        if (targetEmail && email !== targetEmail.trim().toLowerCase()) {
+          continue;
+        }
 
-      if (uData.subscriptionStatus === "unsubscribed") {
-        skipped++;
-        continue;
-      }
+        if (uData.subscriptionStatus === "unsubscribed") {
+          skipped++;
+          continue;
+        }
 
-      const timezone = uData.timezone || "Asia/Kolkata";
-      const { localDateStr, localHour } = getLocalTimeInfo(timezone, runAt);
+        const timezone = uData.timezone || "Asia/Kolkata";
+        const { localDateStr, localHour } = getLocalTimeInfo(timezone, runAt);
 
-      // Check configured reminder time (defaults to 09:00 AM)
-      const userReminderHour = uData.reminderTime
-        ? parseInt(String(uData.reminderTime).split(":")[0], 10)
-        : 9;
+        // Check configured reminder time (defaults to 09:00 AM)
+        const userReminderHour = uData.reminderTime
+          ? parseInt(String(uData.reminderTime).split(":")[0], 10)
+          : 9;
 
-      const isReminderHour = localHour === userReminderHour;
-      const nextDay = calculateNextDay(uData.dayCompletions || {});
-      const streakCount = calculateStreak(uData.dayCompletions || {});
+        const isPastReminderHour = localHour >= userReminderHour;
+        const dayCompletions = uData.dayCompletions || {};
+        const nextDay = calculateNextDay(dayCompletions);
+        const streakCount = calculateStreak(dayCompletions);
+        const expectedDay = getExpectedDayFromStartDate(uData.startDate, localDateStr) || nextDay;
+        const missedDays = getMissedDays(dayCompletions, expectedDay);
 
-      // --- A. Daily Curriculum Itinerary ---
-      const dailyIdempKey = `${userDoc.id}_daily_${localDateStr}`;
-      const logRef = doc(db, "email_logs", dailyIdempKey);
+        // --- A. Daily Curriculum Itinerary ---
+        const dailyIdempKey = `${userDoc.id}_daily_${localDateStr}`;
+        const logRef = doc(db, "email_logs", dailyIdempKey);
 
-      let alreadySentToday = false;
-      if (!force) {
-        try {
-          const existingLog = await getDoc(logRef);
-          alreadySentToday = existingLog.exists() && existingLog.data()?.status === "sent";
-        } catch {}
-      }
+        let alreadySentToday = false;
+        if (!force) {
+          try {
+            const existingLog = await getDoc(logRef);
+            alreadySentToday = existingLog.exists() && existingLog.data()?.status === "sent";
+          } catch {}
+        }
 
-      if ((isReminderHour && !alreadySentToday) || force) {
-        if (dryRun) {
-          dispatchResults.push({ email, action: "would_send_itinerary", day: nextDay, streak: streakCount, timezone });
-          emailsSent++;
-        } else {
-          console.log(`[Clock Engine] 🚀 Sending Day ${nextDay} Itinerary to ${email} (localHour: ${localHour}, streak: ${streakCount})...`);
-          const { day, problems } = getDayItinerary(nextDay);
-          const result = await sendDailyItineraryNotification(email, day, problems, {
-            currentStreak: streakCount,
-            longestStreak: streakCount,
-          });
-
-          if (result.success) {
-            await setDoc(
-              logRef,
-              {
-                userId: userDoc.id,
-                email,
-                type: "daily_reminder",
-                dayNumber: nextDay,
-                sentAt: serverTimestamp(),
-                sentAtIso: new Date().toISOString(),
-                status: "sent",
-                messageId: result.messageId || null,
-              },
-              { merge: true }
-            );
+        if ((isPastReminderHour && !alreadySentToday) || force) {
+          if (dryRun) {
+            dispatchResults.push({ email, action: "would_send_itinerary", day: nextDay, streak: streakCount, timezone });
             emailsSent++;
-            dispatchResults.push({ email, action: "sent_itinerary", day: nextDay, messageId: result.messageId });
           } else {
-            console.error(`[Clock Engine] ❌ Failed to dispatch itinerary to ${email}:`, result.error);
-            dispatchResults.push({ email, action: "failed_itinerary", error: result.error });
+            console.log(`[Clock Engine] 🚀 Sending Day ${nextDay} Itinerary to ${email} (localHour: ${localHour}, streak: ${streakCount})...`);
+            const { day, problems } = getDayItinerary(nextDay);
+            const result = await sendDailyItineraryNotification(email, day, problems, {
+              currentStreak: streakCount,
+              longestStreak: streakCount,
+            });
+
+            if (result.success) {
+              try {
+                await setDoc(
+                  logRef,
+                  {
+                    userId: userDoc.id,
+                    email,
+                    type: "daily_reminder",
+                    dayNumber: nextDay,
+                    sentAt: serverTimestamp(),
+                    sentAtIso: new Date().toISOString(),
+                    status: "sent",
+                    messageId: result.messageId || null,
+                  },
+                  { merge: true }
+                );
+              } catch (logErr) {
+                console.warn(`[Clock Engine] Warning saving email_logs for ${email}:`, logErr?.message);
+              }
+              emailsSent++;
+              dispatchResults.push({ email, action: "sent_itinerary", day: nextDay, messageId: result.messageId });
+            } else {
+              console.error(`[Clock Engine] ❌ Failed to dispatch itinerary to ${email}:`, result.error);
+              dispatchResults.push({ email, action: "failed_itinerary", error: result.error });
+            }
+          }
+        } else {
+          skipped++;
+        }
+
+        // --- B. Trash Badge / Tough-Love Accountability Email (Missed Days) ---
+        if (missedDays.length > 0 && (isPastReminderHour || force)) {
+          const trashIdempKey = `${userDoc.id}_trash_${localDateStr}`;
+          const trashLogRef = doc(db, "email_logs", trashIdempKey);
+
+          let trashSentToday = false;
+          if (!force) {
+            try {
+              const existingTrashLog = await getDoc(trashLogRef);
+              trashSentToday = existingTrashLog.exists() && existingTrashLog.data()?.status === "sent";
+            } catch {}
+          }
+
+          if (!trashSentToday || force) {
+            const roastQuote = ACCOUNTABILITY_ROASTS[(missedDays.length + expectedDay) % ACCOUNTABILITY_ROASTS.length];
+            if (dryRun) {
+              dispatchResults.push({ email, action: "would_send_trash_accountability", missedDays, missedCount: missedDays.length });
+              emailsSent++;
+            } else {
+              console.log(`[Clock Engine] 🗑️ Sending Trash Accountability Email to ${email} (Missed: ${missedDays.length} days)...`);
+              const trashResult = await sendToughLoveNotification(email, missedDays[0], missedDays.length, roastQuote);
+              if (trashResult.success) {
+                try {
+                  await setDoc(
+                    trashLogRef,
+                    {
+                      userId: userDoc.id,
+                      email,
+                      type: "accountability",
+                      missedDay: missedDays[0],
+                      missedCount: missedDays.length,
+                      sentAt: serverTimestamp(),
+                      sentAtIso: new Date().toISOString(),
+                      status: "sent",
+                      messageId: trashResult.messageId || null,
+                    },
+                    { merge: true }
+                  );
+                } catch (logErr) {
+                  console.warn(`[Clock Engine] Warning saving trash email_logs for ${email}:`, logErr?.message);
+                }
+                emailsSent++;
+                dispatchResults.push({ email, action: "sent_trash_accountability", missedCount: missedDays.length, messageId: trashResult.messageId });
+              } else {
+                console.error(`[Clock Engine] ❌ Failed to dispatch trash accountability to ${email}:`, trashResult.error);
+              }
+            }
           }
         }
-      } else {
-        skipped++;
-      }
 
-      // --- B. Evening Streak At Risk Warning (8:00 PM local time) ---
-      const isEveningHour = localHour === 20;
-      const solvedToday = !!(uData.dayCompletions && uData.dayCompletions[nextDay]);
-      const streakWarningKey = `${userDoc.id}_streak_risk_${localDateStr}`;
-      const streakLogRef = doc(db, "email_logs", streakWarningKey);
+        // --- C. Evening Trash Warning (8:00 PM - 11:59 PM local time if today's quota is incomplete) ---
+        const isEveningWindow = localHour >= 20;
+        const solvedToday = !!(dayCompletions[expectedDay] || dayCompletions[String(expectedDay)]);
+        const streakWarningKey = `${userDoc.id}_streak_risk_${localDateStr}`;
+        const streakLogRef = doc(db, "email_logs", streakWarningKey);
 
-      let streakWarnSent = false;
-      if (!force) {
-        try {
-          const existingStreakLog = await getDoc(streakLogRef);
-          streakWarnSent = existingStreakLog.exists() && existingStreakLog.data()?.status === "sent";
-        } catch {}
-      }
+        let streakWarnSent = false;
+        if (!force) {
+          try {
+            const existingStreakLog = await getDoc(streakLogRef);
+            streakWarnSent = existingStreakLog.exists() && existingStreakLog.data()?.status === "sent";
+          } catch {}
+        }
 
-      if (isEveningHour && streakCount >= 2 && !solvedToday && !streakWarnSent) {
-        if (!dryRun) {
-          console.log(`[Clock Engine] 🔥 Sending Streak Warning to ${email} (Streak: ${streakCount})...`);
-          const warnResult = await sendTrashWarningNotification(email, nextDay, 4, streakCount);
-          if (warnResult.success) {
-            await setDoc(
-              streakLogRef,
-              {
-                userId: userDoc.id,
-                email,
-                type: "streak_at_risk",
-                sentAt: serverTimestamp(),
-                status: "sent",
-                messageId: warnResult.messageId || null,
-              },
-              { merge: true }
-            );
+        if ((isEveningWindow && !solvedToday && !streakWarnSent) || (force && !solvedToday)) {
+          const hoursLeft = Math.max(1, 24 - localHour);
+          if (dryRun) {
+            dispatchResults.push({ email, action: "would_send_trash_warning", day: expectedDay, hoursLeft, streak: streakCount });
+          } else {
+            console.log(`[Clock Engine] 🔥 Sending Evening Trash Warning to ${email} (Day ${expectedDay}, ${hoursLeft}h left)...`);
+            const warnResult = await sendTrashWarningNotification(email, expectedDay, hoursLeft, streakCount);
+            if (warnResult.success) {
+              try {
+                await setDoc(
+                  streakLogRef,
+                  {
+                    userId: userDoc.id,
+                    email,
+                    type: "trash_warning",
+                    dayNumber: expectedDay,
+                    sentAt: serverTimestamp(),
+                    status: "sent",
+                    messageId: warnResult.messageId || null,
+                  },
+                  { merge: true }
+                );
+              } catch (logErr) {
+                console.warn(`[Clock Engine] Warning saving streak email_logs for ${email}:`, logErr?.message);
+              }
+              emailsSent++;
+              dispatchResults.push({ email, action: "sent_trash_warning", day: expectedDay, messageId: warnResult.messageId });
+            }
           }
         }
+      } catch (userErr) {
+        console.error(`[Clock Engine] ❌ Error evaluating user ${userDoc.id}:`, userErr?.message || userErr);
       }
     }
 

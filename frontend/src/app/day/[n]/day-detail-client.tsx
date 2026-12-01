@@ -130,9 +130,9 @@ export function DayDetailClient({ dayNumber }: { dayNumber: number }) {
 
   const sqlQuestions = getSqlQuestionsForDay(dayNumber);
   const oopsQuestion = getOopsQuestionForDay(dayNumber);
-  const sqlSolvedCount = sqlQuestions.filter((q) => sqlSolved[q.id]).length;
+  const sqlSolvedCount = sqlQuestions.filter((q) => sqlSolved?.[q.id]).length;
   const allSqlSolved = sqlQuestions.length > 0 && sqlSolvedCount === sqlQuestions.length;
-  const isOopsDone = oopsQuestion ? !!oopsSolved[oopsQuestion.id] : true;
+  const isOopsDone = oopsQuestion ? !!oopsSolved?.[oopsQuestion.id] : true;
 
   // Grandfathering: if user was already at or beyond this day when v2 rolled out,
   // newly added SQL and OOP challenges are optional catch-up!
